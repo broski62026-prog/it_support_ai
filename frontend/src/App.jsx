@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Bot,
@@ -296,6 +296,7 @@ function ChatWorkspace() {
   const [draft, setDraft] = useState("");
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   const [feedbackPending, setFeedbackPending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -335,14 +336,15 @@ function ChatWorkspace() {
   async function handleSend(event) {
     event.preventDefault();
     const message = draft.trim();
-    if (message.length < 2 || sending) return;
+    if (message.length < 2 || sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
     setError("");
     setNotice("");
     setMessages((items) => [...items, { sender: "user", content: message, created_at: new Date().toISOString() }]);
-    setDraft("");
     try {
       const result = await sendChatMessage(message, conversationId);
+      setDraft("");
       setConversationId(result.conversation_id);
       setMessages((items) => [...items, {
         sender: "assistant",
@@ -354,6 +356,7 @@ function ChatWorkspace() {
     } catch (requestError) {
       setError(requestError.message || "Could not send your message");
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
@@ -406,7 +409,20 @@ function ChatWorkspace() {
           <button className="secondary-button" disabled={feedbackPending} onClick={() => handleFeedback(false)}><ThumbsDown size={15} />No, create a ticket</button>
         </div>}
         <form className="chat-compose" onSubmit={handleSend}>
-          <textarea value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Describe your IT issue..." maxLength={5000} rows={2} disabled={sending} />
+          <textarea
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+            placeholder="Describe your IT issue..."
+            maxLength={5000}
+            rows={2}
+            disabled={sending}
+          />
           <button className="primary-button" type="submit" disabled={sending || draft.trim().length < 2}><Send size={17} />Send</button>
         </form>
         <p className="chat-note">AI responses can be inaccurate. Avoid sharing passwords or sensitive information.</p>
