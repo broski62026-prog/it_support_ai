@@ -7,9 +7,15 @@ from sqlalchemy.orm import Session, joinedload
 from app.db.database import get_db
 from app.models.user import User
 from app.models.ticket import Ticket
+from app.services.ticket_service import (
+    create_ticket_preview,
+    get_unresolved_ai_response,
+)
 from app.api.routes.auth import get_current_user
 from app.schemas.ticket import (
     TicketResponse,
+    AdminTicketListResponse,
+    AdminTicketDetailResponse,
     AdminTicketUpdate,
     AdminTicketAssign,
 )
@@ -79,7 +85,7 @@ def get_ticket_summary(
 
 
 # GET all tickets with filters, search, and pagination
-@router.get("/", response_model=list[TicketResponse])
+@router.get("/", response_model=list[AdminTicketListResponse])
 def get_all_tickets(
     status: Literal["open", "in_progress", "resolved", "closed"] | None = Query(default=None),
     priority: Literal["low", "medium", "high"] | None = Query(default=None),
@@ -135,11 +141,18 @@ def get_all_tickets(
         .all()
     )
 
-    return tickets
+    return [
+        AdminTicketListResponse(
+            **TicketResponse.model_validate(ticket)
+            .model_dump(exclude={"issue_description"}),
+            issue_preview=create_ticket_preview(ticket.issue_description),
+        )
+        for ticket in tickets
+    ]
 
 
 # GET a single ticket by ID
-@router.get("/{ticket_id}", response_model=TicketResponse)
+@router.get("/{ticket_id}", response_model=AdminTicketDetailResponse)
 def get_ticket_by_id(
     ticket_id: int,
     db: Session = Depends(get_db),
@@ -158,7 +171,11 @@ def get_ticket_by_id(
             detail="Ticket not found",
         )
 
-    return ticket
+    return AdminTicketDetailResponse(
+        **TicketResponse.model_validate(ticket).model_dump(),
+        unresolved_employee_query=ticket.issue_description,
+        unresolved_ai_response=get_unresolved_ai_response(db, ticket),
+    )
 
 
 # PATCH update ticket details

@@ -253,7 +253,7 @@ function AdminDashboard({ onOpenTickets, onOpenUsers }) {
                 <tbody>{tickets.map((ticket) => <tr key={ticket.id} onClick={onOpenTickets} className="clickable-row">
                   <td className="ticket-id">#{ticket.id}</td>
                   <td>{ticket.employee_name}</td>
-                  <td className="ticket-issue"><strong>{ticket.issue_description}</strong>{ticket.category && <span>{ticket.category}</span>}</td>
+                  <td className="ticket-issue"><strong>{ticket.issue_preview}</strong>{ticket.category && <span>{ticket.category}</span>}</td>
                   <td><PriorityBadge priority={ticket.priority} /></td><td><StatusBadge status={ticket.status} /></td>
                   <td className="ticket-date">{formatDate(ticket.created_at)}</td>
                 </tr>)}</tbody>
@@ -475,7 +475,11 @@ function TicketDetails({ ticket, admin, onClose, onUpdated }) {
       <RequestError error={error} />
       <div className="ticket-detail-body">
         {admin && <div className="detail-field"><span>Employee</span><strong>{ticket.employee_name}</strong></div>}
-        <div className="detail-field"><span>Issue</span><p>{ticket.issue_description}</p></div>
+        {admin ? <>
+          <div className="detail-field"><span>Original ticket description</span><p>{ticket.issue_description}</p></div>
+          <div className="detail-field"><span>Unresolved employee query</span><p>{ticket.unresolved_employee_query || "Not available."}</p></div>
+          <div className="detail-field"><span>Corresponding AI response</span><p>{ticket.unresolved_ai_response || "Not available."}</p></div>
+        </> : <div className="detail-field"><span>Issue</span><p>{ticket.issue_description}</p></div>}
         <div className="detail-columns">
           <div className="detail-field"><span>Operating system</span><strong>{ticket.operating_system || "Not specified"}</strong></div>
           <div className="detail-field"><span>Category</span><strong>{ticket.category || "Not categorized"}</strong></div>
@@ -546,8 +550,19 @@ function TicketList({ admin }) {
   }
 
   function updateTicket(updated) {
-    setSelectedTicket(updated);
-    setTickets((items) => items.map((item) => item.id === updated.id ? updated : item));
+    setSelectedTicket((current) => ({
+      ...updated,
+      unresolved_employee_query: current?.unresolved_employee_query,
+      unresolved_ai_response: current?.unresolved_ai_response,
+    }));
+    setTickets((items) => items.map((item) => item.id === updated.id ? {
+      ...item,
+      status: updated.status,
+      priority: updated.priority,
+      assigned_to: updated.assigned_to,
+      resolution_notes: updated.resolution_notes,
+      updated_at: updated.updated_at,
+    } : item));
   }
 
   return <section className="workspace-card">
@@ -569,7 +584,7 @@ function TicketList({ admin }) {
         <div className="tickets-table-wrapper"><table className="tickets-table">
           <thead><tr><th>Ticket</th>{admin && <th>Employee</th>}<th>Issue</th><th>Priority</th><th>Status</th>{admin && <th>Assigned To</th>}<th>Created</th></tr></thead>
           <tbody>{tickets.map((ticket) => <tr key={ticket.id} className="clickable-row" onClick={() => openTicket(ticket.id)}>
-            <td className="ticket-id">#{ticket.id}</td>{admin && <td>{ticket.employee_name}</td>}<td className="ticket-issue"><strong>{ticket.issue_description}</strong>{ticket.category && <span>{ticket.category}</span>}</td>
+            <td className="ticket-id">#{ticket.id}</td>{admin && <td>{ticket.employee_name}</td>}<td className="ticket-issue"><strong>{admin ? ticket.issue_preview : ticket.issue_description}</strong>{ticket.category && <span>{ticket.category}</span>}</td>
             <td><PriorityBadge priority={ticket.priority} /></td><td><StatusBadge status={ticket.status} /></td>
             {admin && <td>{ticket.assigned_to ? `Staff #${ticket.assigned_to}` : "Unassigned"}</td>}<td className="ticket-date">{formatDate(ticket.created_at)}</td>
           </tr>)}</tbody>
